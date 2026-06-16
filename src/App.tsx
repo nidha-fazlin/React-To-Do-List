@@ -6,6 +6,17 @@ import { TodoStats } from './components/TodoStats';
 import { ThemeToggle } from './components/ThemeToggle';
 import { CheckCircle2, ClipboardList } from 'lucide-react';
 
+const generateUUID = () => {
+  if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
+    return window.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
+
 interface Todo {
   id: string;
   title: string;
@@ -67,7 +78,26 @@ export default function App() {
     const saved = localStorage.getItem('todos');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          // Validate structure defensively to prevent crashes from legacy or malformed localStorage entries
+          const validTodos = parsed.filter(todo => 
+            todo && 
+            typeof todo === 'object' && 
+            typeof todo.id === 'string' && 
+            typeof todo.title === 'string'
+          );
+          return validTodos.map(todo => ({
+            id: todo.id,
+            title: todo.title,
+            description: typeof todo.description === 'string' ? todo.description : '',
+            completed: typeof todo.completed === 'boolean' ? todo.completed : false,
+            priority: ['low', 'medium', 'high'].includes(todo.priority) ? todo.priority : 'low',
+            category: typeof todo.category === 'string' ? todo.category : 'Personal',
+            dueDate: typeof todo.dueDate === 'string' ? todo.dueDate : undefined,
+            createdAt: typeof todo.createdAt === 'string' ? todo.createdAt : new Date().toISOString()
+          }));
+        }
       } catch (e) {
         console.error('Error parsing todos from localStorage', e);
       }
@@ -106,7 +136,7 @@ export default function App() {
     dueDate?: string;
   }) => {
     const todo: Todo = {
-      id: crypto.randomUUID(),
+      id: generateUUID(),
       completed: false,
       createdAt: new Date().toISOString(),
       ...newTodo
